@@ -18,6 +18,16 @@ interface AuthState {
   updateUser: (partial: Partial<User>) => void;
 }
 
+// JWT 만료 시각(exp) 확인 — 만료된 토큰이면 앱을 열 때 바로 로그아웃 상태로 시작한다
+const isTokenExpired = (token: string): boolean => {
+  try {
+    const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+    return typeof payload.exp === 'number' && payload.exp * 1000 <= Date.now();
+  } catch {
+    return false; // 형식을 알 수 없으면 서버 판단(401 처리)에 맡긴다
+  }
+};
+
 export const useAuthStore = create<AuthState>((set) => ({
   user: null,
   accessToken: null,
@@ -58,6 +68,16 @@ export const useAuthStore = create<AuthState>((set) => ({
     if (typeof window !== 'undefined') {
       const token = localStorage.getItem('accessToken');
       const userStr = localStorage.getItem('user');
+      // 저장된 로그인이 이미 만료됨 → 지우고 로그인 화면으로 (안내 문구 표시)
+      if (token && isTokenExpired(token)) {
+        localStorage.removeItem('accessToken');
+        localStorage.removeItem('user');
+        set({ isInitialized: true });
+        if (!window.location.pathname.startsWith('/auth/')) {
+          window.location.replace('/auth/login?expired=1');
+        }
+        return;
+      }
       if (token && userStr) {
         try {
           const user = JSON.parse(userStr) as User;

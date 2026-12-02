@@ -3,6 +3,7 @@
 // 설계 이유: 모든 API 호출의 공통 로직(baseURL, 토큰, 에러 파싱)을 한 곳에서 관리
 
 import { ApiResponse } from '../types';
+import { useAuthStore } from '../store/authStore';
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001';
 
@@ -23,6 +24,19 @@ const getToken = (): string | null => {
   return localStorage.getItem('accessToken');
 };
 
+// 로그인 만료(토큰 만료·무효) 처리 — 저장된 로그인 정보를 지우고 로그인 화면으로 보낸다.
+// 화면은 로그인된 것처럼 보이는데 데이터가 하나도 안 불러와지는 상태를 막기 위함.
+// (시험 중 작성한 답안은 별도로 localStorage에 임시 저장되어 다시 로그인하면 복원된다)
+let isRedirectingToLogin = false;
+const handleSessionExpired = () => {
+  if (typeof window === 'undefined' || isRedirectingToLogin) return;
+  isRedirectingToLogin = true;
+  useAuthStore.getState().clearAuth();
+  if (!window.location.pathname.startsWith('/auth/login')) {
+    window.location.replace('/auth/login?expired=1');
+  }
+};
+
 interface FetchOptions extends RequestInit {
   skipAuth?: boolean;
 }
@@ -35,10 +49,12 @@ async function request<T>(path: string, options: FetchOptions = {}): Promise<T> 
     ...(fetchOptions.headers ?? {}),
   };
 
+  let sentToken = false;
   if (!skipAuth) {
     const token = getToken();
     if (token) {
       (headers as Record<string, string>)['Authorization'] = `Bearer ${token}`;
+      sentToken = true;
     }
   }
 
@@ -46,6 +62,9 @@ async function request<T>(path: string, options: FetchOptions = {}): Promise<T> 
     ...fetchOptions,
     headers,
   });
+
+  // 토큰을 보냈는데 401 = 로그인 만료 (로그인 요청 자체는 skipAuth 라 여기 해당하지 않음)
+  if (res.status === 401 && sentToken) handleSessionExpired();
 
   const json: ApiResponse<T> = await res.json();
 
