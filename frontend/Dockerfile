@@ -14,6 +14,9 @@ WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 
+# 브라우저가 부르는 백엔드 주소 — 빌드할 때 화면 코드에 박히므로 빌드 인자로 받는다 (docker-compose.prod.yml 참고)
+ARG NEXT_PUBLIC_API_URL
+ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
 ENV NEXT_TELEMETRY_DISABLED=1
 
 RUN mkdir -p /app/public && npm run build

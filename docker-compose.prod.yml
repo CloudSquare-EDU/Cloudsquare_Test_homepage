@@ -1,26 +1,53 @@
-# NCP 배포용 — .env.prod 파일에서 환경변수 읽음
-# 사용법: docker compose -f docker-compose.prod.yml up -d
+# NCP 배포용 (서버 cloudsquare-exam) — 서버에서 직접 빌드, 환경변수는 각 폴더의 .env.prod 에서 읽음
+# 사용법: docker compose -f docker-compose.prod.yml up -d --build
+# 외부 접속은 서버의 nginx(80·443, https://exam.cloudsquare.co.kr)가 받아서
+#   /     → frontend(3000)
+#   /api/ → backend(3001)
+# 로 넘겨 준다. 그래서 3000·3001 은 서버 내부(127.0.0.1)에서만 열어 둔다.
 
 services:
+  postgres:
+    image: postgres:16-alpine
+    restart: always
+    environment:
+      POSTGRES_DB: mockexam
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
   backend:
-    image: ${NCR_REGISTRY}/mockexam-backend:latest
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
     restart: always
     ports:
-      - "3001:3001"
+      - "127.0.0.1:3001:3001"
     env_file:
       - ./backend/.env.prod
-    healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://localhost:3001/health || exit 1"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
+    depends_on:
+      postgres:
+        condition: service_healthy
 
   frontend:
-    image: ${NCR_REGISTRY}/mockexam-frontend:latest
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        # 브라우저가 부르는 백엔드 주소 — 같은 도메인의 /api (nginx가 backend 로 전달)
+        NEXT_PUBLIC_API_URL: /api
     restart: always
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     env_file:
       - ./frontend/.env.prod
     depends_on:
       - backend
+
+volumes:
+  postgres_data:
