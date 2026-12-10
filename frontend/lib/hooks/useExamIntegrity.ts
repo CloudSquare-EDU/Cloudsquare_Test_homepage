@@ -32,7 +32,7 @@ export type IntegrityCover = 'away' | 'returned' | 'fullscreen' | 'multi-monitor
 const MAX_EVENTS = 300;
 const empty = (): IntegrityState => ({ started: false, leaveCount: 0, leaveSeconds: 0, blockedCount: 0, events: [] });
 
-// 모니터 2대 이상(확장 모드) 여부 — Chrome·Edge만 지원, 그 외 브라우저는 null(확인 불가)
+// 모니터 2대 이상(확장 모드) 여부 — Chrome·Edge의 HTTPS 접속에서만 지원, 그 외(HTTP 접속 포함)는 null(확인 불가)
 export const isMultiScreen = (): boolean | null => {
   if (typeof window === 'undefined') return null;
   const s = window.screen as Screen & { isExtended?: boolean };
@@ -191,9 +191,9 @@ export const useExamIntegrity = (examId: string, enabled: boolean) => {
     // ── 복사·우클릭·드래그·단축키 ──
     const onCopy = (e: ClipboardEvent) => {
       e.preventDefault();
-      e.clipboardData?.setData('text/plain', '시험 중에는 문제를 복사할 수 없습니다. (복사 시도가 기록되었습니다)');
+      e.clipboardData?.setData('text/plain', '시험 중에는 문제를 복사할 수 없습니다.');
       record('copy', e.type === 'cut' ? { detail: '잘라내기' } : undefined);
-      flash('시험 중에는 복사할 수 없습니다. 시도가 기록되었습니다.');
+      flash('시험 중에는 복사할 수 없습니다.');
     };
     const onContextMenu = (e: MouseEvent) => {
       e.preventDefault();
@@ -207,13 +207,13 @@ export const useExamIntegrity = (examId: string, enabled: boolean) => {
         e.preventDefault();
         e.stopPropagation();
         record('key', { detail: name });
-        flash('시험 중에는 사용할 수 없는 단축키입니다. 시도가 기록되었습니다.');
+        flash('시험 중에는 사용할 수 없는 기능입니다.');
       }
     };
     const onKeyUp = (e: KeyboardEvent) => {
       if (e.key === 'PrintScreen') {
         record('printscreen');
-        flash('화면 캡처 시도가 기록되었습니다.');
+        flash('시험 중에는 화면을 캡처할 수 없습니다.');
         navigator.clipboard?.writeText('').catch(() => {}); // 캡처본을 클립보드에서 지우기 시도 (브라우저에 따라 안 될 수 있음)
       }
     };

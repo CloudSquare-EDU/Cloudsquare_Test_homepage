@@ -62,14 +62,10 @@ export default function ExamPage() {
     if (!exam) return;
     setStartBlock(null);
     if (exam.examType === 'REAL_EXAM') {
-      // PC: 모니터 연결 상태를 확인할 수 있는 브라우저(Chrome·Edge)에서 모니터 1대일 때만 시작
+      // PC: 모니터 2대 이상이 감지되면 시작 불가
+      // (모니터 확인은 Chrome·Edge의 HTTPS 접속에서만 가능 — 확인이 안 되는 환경은 막지 않고 화면 이탈 감지로 대신한다)
       if (isDesktopPointer()) {
-        const multi = isMultiScreen();
-        if (multi === null) {
-          setStartBlock('실제 시험은 PC에서 Chrome 또는 Edge 브라우저로만 응시할 수 있습니다. (이 브라우저는 모니터 연결 상태를 확인할 수 없습니다)');
-          return;
-        }
-        if (multi) {
+        if (isMultiScreen()) {
           setStartBlock("모니터가 2대 이상 연결되어 있습니다. 모니터를 하나만 연결하거나 디스플레이 설정을 '복제'로 바꾼 뒤 다시 시작해 주세요.");
           return;
         }
@@ -298,8 +294,12 @@ export default function ExamPage() {
               <p className="mt-2 text-sm text-[var(--text-secondary)]">{exam.description}</p>
             )}
             {exam.examType === 'REAL_EXAM' && (
-              <div className="mt-3 rounded-md border border-[var(--warning-border)] bg-[var(--warning-bg)] px-3 py-2 text-xs text-[var(--warning-text)]">
-                ⚠ 이 시험은 실제 시험입니다. 제출 후 점수와 정오표는 공개되지 않으며 운영진만 확인합니다.
+              <div className="mt-4 flex items-start gap-2.5 rounded-lg border border-[var(--warning-border)] bg-[var(--warning-bg)] px-3.5 py-3 text-left text-xs leading-relaxed text-[var(--warning-text)]">
+                <span className="shrink-0 text-sm leading-none">⚠</span>
+                <div>
+                  <p className="font-semibold">실제 시험입니다</p>
+                  <p className="mt-0.5">제출 후 점수와 정오표는 공개되지 않습니다. 컨닝·AI 사용 등 부정행위로 인한 불이익은 본인에게 있습니다.</p>
+                </div>
               </div>
             )}
           </div>
@@ -320,23 +320,11 @@ export default function ExamPage() {
 
           {/* 임시저장 안내 */}
           {hasDraft && (
-            <div className="mb-4 flex items-center gap-2 rounded-md border border-[rgba(94,106,210,0.3)] bg-[#1e2245] px-3 py-2.5 text-xs text-[#8090d8]">
+            <div className="mb-4 flex items-center gap-2 rounded-md border border-[rgba(94,106,210,0.3)] bg-[rgba(94,106,210,0.08)] px-3 py-2.5 text-xs text-[#5e6ad2]">
               <svg className="h-3.5 w-3.5 shrink-0" viewBox="0 0 16 16" fill="currentColor">
                 <path d="M8 2a6 6 0 100 12A6 6 0 008 2zm0 1a5 5 0 110 10A5 5 0 018 3zm-.5 2.5v4l3 1.5.5-.87-2.5-1.26V5.5h-1z" />
               </svg>
               이전에 작성 중이던 답안이 있습니다. 이어서 시작합니다.
-            </div>
-          )}
-
-          {/* 실제 시험 응시 규칙 */}
-          {exam.examType === 'REAL_EXAM' && (
-            <div className="mb-4 space-y-1 rounded-md border border-[var(--border)] bg-[var(--bg-surface)] px-3.5 py-3 text-xs leading-relaxed text-[var(--text-secondary)]">
-              <p className="mb-1 font-semibold text-[var(--text-primary)]">실제 시험 응시 규칙</p>
-              <p>• PC는 Chrome 또는 Edge 브라우저와 모니터 1대로만 응시할 수 있으며, 시험은 전체화면으로 진행됩니다</p>
-              <p>• 다른 창·탭·앱으로 이동하거나 새로고침하면 문제가 가려지고 이탈 횟수와 시간이 기록됩니다</p>
-              <p>• 복사·드래그·마우스 오른쪽 버튼·개발자 도구(F12)·화면 캡처 키는 사용할 수 없으며 시도가 기록됩니다</p>
-              <p>• 제한 시간은 처음 시작한 시각부터 계속 흐릅니다 (나갔다 들어와도 멈추지 않습니다)</p>
-              <p>• 모든 기록은 운영진이 확인합니다</p>
             </div>
           )}
 
@@ -370,20 +358,20 @@ export default function ExamPage() {
 
   // ── In Progress ──
   const coverInfo = {
-    away: { title: '시험 화면을 벗어났습니다', body: '시험 화면으로 돌아오면 이탈 시간이 기록됩니다.', button: '' },
+    away: { title: '시험 화면을 벗어났습니다', body: '시험 화면으로 돌아와 주세요.', button: '' },
     returned: {
-      title: '화면 이탈이 기록되었습니다',
-      body: '시험 중에는 다른 창·탭·앱으로 이동하지 마세요. 이탈 횟수와 시간은 운영진이 확인합니다.',
+      title: '화면 이탈이 감지되었습니다',
+      body: '시험 중에는 다른 화면으로 이동하지 않도록 유의해 주세요.',
       button: '시험으로 돌아가기',
     },
     fullscreen: {
       title: '전체화면이 해제되었습니다',
-      body: '시험은 전체화면에서만 진행할 수 있습니다. 해제 기록은 운영진이 확인합니다.',
+      body: '시험은 전체화면에서 진행됩니다. 아래 버튼을 눌러 계속해 주세요.',
       button: '전체화면으로 돌아가기',
     },
     'multi-monitor': {
       title: '모니터가 2대 이상 연결되었습니다',
-      body: "모니터를 하나만 남기거나 디스플레이 설정을 '복제'로 바꾼 뒤 아래 버튼을 눌러 주세요. 감지 기록은 운영진이 확인합니다.",
+      body: "모니터를 하나만 연결하거나 디스플레이 설정을 '복제'로 바꾼 뒤 아래 버튼을 눌러 주세요.",
       button: '다시 확인',
     },
   } as const;
@@ -415,9 +403,6 @@ export default function ExamPage() {
             </div>
             <p className="text-base font-semibold text-[var(--text-primary)]">{coverInfo[integrity.cover].title}</p>
             <p className="mt-1.5 text-sm leading-relaxed text-[var(--text-muted)]">{coverInfo[integrity.cover].body}</p>
-            <p className="mt-3 text-xs text-[var(--text-faint)]">
-              화면 이탈 {integrity.state.leaveCount}회 · 누적 {integrity.state.leaveSeconds}초 · 차단된 시도 {integrity.state.blockedCount}회
-            </p>
             {integrity.cover !== 'away' && (
               <Button className="mt-5 w-full" onClick={integrity.dismissCover}>
                 {coverInfo[integrity.cover].button}
