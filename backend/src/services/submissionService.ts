@@ -6,6 +6,7 @@
 //   - 동일 시험 중복 응시 차단 — 단, 자기주도학습 시험 + 과정의 재응시 허용(allowRetake)일 때는 회차(attemptNo)를 올려 재응시 가능
 //   - 재응시는 회차마다 새로 랜덤 추첨하고 이전 회차 기록/문제 세트를 모두 보관 (관리자 reset은 해당 회차만 삭제)
 
+import { Prisma } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { AppError } from '../middlewares/errorHandler';
 import { ErrorCode } from '../types';
@@ -16,15 +17,32 @@ interface AnswerInput {
   choiceIds: string[]; // 복수 정답 지원 — 단답형이면 길이 1
 }
 
+interface IntegrityInput {
+  leaveCount: number;
+  leaveSeconds: number;
+  blockedCount: number;
+  events: Array<{ type: string; at: string; sec?: number; detail?: string }>;
+}
+
 interface SubmitInput {
   userId: string;
   examId: string;
   answers: AnswerInput[];
+  integrity?: IntegrityInput;
 }
 
 // 시험 제출 + 즉시 채점
 export const submitExam = async (input: SubmitInput) => {
-  const { userId, examId, answers } = input;
+  const { userId, examId, answers, integrity } = input;
+  // 부정행위 감지 기록 — 실제 시험에서만 저장 (자기주도학습은 응시 화면에서 수집하지 않음)
+  const integrityData = integrity
+    ? {
+        leaveCount: integrity.leaveCount,
+        leaveSeconds: integrity.leaveSeconds,
+        blockedCount: integrity.blockedCount,
+        integrityLog: integrity.events as Prisma.InputJsonValue,
+      }
+    : {};
 
   // 1. 시험 존재 확인
   const exam = await prisma.exam.findUnique({
@@ -132,7 +150,7 @@ export const submitExam = async (input: SubmitInput) => {
     const submission = await prisma.$transaction(async (tx) => {
       return tx.submission.create({
         data: {
-          userId, examId, score, totalQuestions, attemptNo,
+          userId, examId, score, totalQuestions, attemptNo, ...integrityData,
           answers: {
             create: gradedAnswerRecords.map((a) => ({
               bankQuestionId: a.bankQuestionId,
@@ -206,7 +224,7 @@ export const submitExam = async (input: SubmitInput) => {
   const submission = await prisma.$transaction(async (tx) => {
     return tx.submission.create({
       data: {
-        userId, examId, score, totalQuestions, attemptNo,
+        userId, examId, score, totalQuestions, attemptNo, ...integrityData,
         answers: {
           create: gradedAnswerRecords.map((a) => ({
             questionId: a.questionId,
@@ -449,6 +467,15 @@ export const getSubmissionById = async (id: string, userId: string, isAdmin: boo
     submittedAt: submission.submittedAt,
     questionResults,
     resultHidden: false,
+    // 부정행위 감지 기록 — 관리자에게만
+    integrity: isAdmin
+      ? {
+          leaveCount: submission.leaveCount,
+          leaveSeconds: submission.leaveSeconds,
+          blockedCount: submission.blockedCount,
+          events: (submission.integrityLog ?? []) as Array<{ type: string; at: string; sec?: number; detail?: string }>,
+        }
+      : undefined,
   };
 };
 
@@ -490,6 +517,9 @@ export const getSubmissionsByExam = async (examId: string) => {
       totalQuestions: true,
       attemptNo: true,
       submittedAt: true,
+      leaveCount: true,
+      leaveSeconds: true,
+      blockedCount: true,
       user: { select: { id: true, name: true, email: true } },
     },
   });
@@ -534,6 +564,9 @@ export const getSubmissionsByExam = async (examId: string) => {
             totalQuestions: sub.totalQuestions,
             attemptNo: sub.attemptNo,
             submittedAt: sub.submittedAt,
+            leaveCount: sub.leaveCount,
+            leaveSeconds: sub.leaveSeconds,
+            blockedCount: sub.blockedCount,
           }
         : null,
       // 전체 회차 기록 (재응시한 경우 이전 회차도 확인 가능)
@@ -544,6 +577,9 @@ export const getSubmissionsByExam = async (examId: string) => {
         score: s.score,
         totalQuestions: s.totalQuestions,
         submittedAt: s.submittedAt,
+        leaveCount: s.leaveCount,
+        leaveSeconds: s.leaveSeconds,
+        blockedCount: s.blockedCount,
       })),
     };
   });

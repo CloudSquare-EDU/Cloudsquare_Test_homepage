@@ -188,6 +188,31 @@ export const getAllExams = async (params: {
 //   - 문제은행 시험: userId가 주어지면 배정된 문제를 assignment 서비스에서 가져옴
 //   - 수동 문제 시험: 기존 방식 유지
 // opts.retake: 재응시 시작 — 다음 회차로 새 문제를 추첨해서 내려준다 (자기주도학습 + 과정 allowRetake 일 때만)
+// 실제 시험: 학생마다 보기 순서를 섞는다 — userId + 문제 id 로 순서를 정해 새로고침해도 같은 순서 유지
+const seededShuffle = <T>(arr: T[], seed: string): T[] => {
+  let h = 2166136261;
+  for (let i = 0; i < seed.length; i++) {
+    h ^= seed.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  h = h || 1;
+  const rand = () => {
+    h ^= h << 13;
+    h ^= h >>> 17;
+    h ^= h << 5;
+    return (h >>> 0) / 4294967296;
+  };
+  const out = [...arr];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+};
+
+const shuffleChoicesFor = <Q extends { id: string; choices: unknown[] }>(questions: Q[], userId: string): Q[] =>
+  questions.map((q) => ({ ...q, choices: seededShuffle(q.choices, `${userId}:${q.id}`) }) as Q);
+
 export const getExamById = async (id: string, userId?: string, opts: { retake?: boolean } = {}) => {
   const exam = await prisma.exam.findUnique({
     where: { id },
@@ -253,22 +278,27 @@ export const getExamById = async (id: string, userId?: string, opts: { retake?: 
       startDate: exam.startDate,
       deadline: exam.deadline,
       questionBank: exam.questionBank,
-      questions: assignedQuestions ?? [],
+      questions:
+        exam.examType === 'REAL_EXAM'
+          ? shuffleChoicesFor(assignedQuestions ?? [], userId)
+          : assignedQuestions ?? [],
       isBankBased: true,
     };
   }
 
   // 수동 문제 시험 (기존 방식)
+  const manualQuestions = exam.questions.map((q) => ({
+    ...q,
+    answerCount: q.choices.filter((c) => c.isCorrect).length,
+    choices: q.choices.map(({ isCorrect: _removed, ...rest }) => rest),
+  }));
   return {
     ...exam,
     startDate: exam.startDate,
     deadline: exam.deadline,
     isBankBased: false,
-    questions: exam.questions.map((q) => ({
-      ...q,
-      answerCount: q.choices.filter((c) => c.isCorrect).length,
-      choices: q.choices.map(({ isCorrect: _removed, ...rest }) => rest),
-    })),
+    questions:
+      userId && exam.examType === 'REAL_EXAM' ? shuffleChoicesFor(manualQuestions, userId) : manualQuestions,
   };
 };
 

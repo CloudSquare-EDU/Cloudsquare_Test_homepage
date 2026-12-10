@@ -51,3 +51,12 @@ export const toDatetimeLocalValue = (dateStr: string): string => {
   const localMs = d.getTime() - d.getTimezoneOffset() * 60000;
   return new Date(localMs).toISOString().slice(0, 16);
 };
+
+// ── 실제 시험 부정행위 감지 기록 한 줄 요약 (기록이 없으면 null) ──
+export const formatIntegrity = (i?: { leaveCount?: number; leaveSeconds?: number; blockedCount?: number } | null): string | null => {
+  if (!i) return null;
+  const parts: string[] = [];
+  if (i.leaveCount) parts.push(`화면 이탈 ${i.leaveCount}회(${i.leaveSeconds ?? 0}초)`);
+  if (i.blockedCount) parts.push(`차단된 시도 ${i.blockedCount}회`);
+  return parts.length > 0 ? parts.join(' · ') : null;
+};

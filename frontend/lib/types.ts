@@ -107,6 +107,20 @@ export interface QuestionResult {
   }>;
 }
 
+// 실제 시험 부정행위 감지 기록
+export interface IntegrityEventItem {
+  type: 'leave' | 're-enter' | 'fullscreen-exit' | 'multi-monitor' | 'copy' | 'key' | 'contextmenu' | 'printscreen';
+  at: string;
+  sec?: number;
+  detail?: string;
+}
+
+export interface IntegritySummary {
+  leaveCount: number;   // 화면 이탈 횟수 (재접속 포함)
+  leaveSeconds: number; // 이탈 시간 합계(초)
+  blockedCount: number; // 차단된 시도 횟수
+}
+
 export interface SubmissionDetail {
   id: string;
   exam: { id: string; title: string; duration: number; examType?: 'SELF_STUDY' | 'REAL_EXAM' };
@@ -118,6 +132,7 @@ export interface SubmissionDetail {
   attemptCount?: number;  // 이 시험의 내 전체 응시 횟수
   submittedAt: string;
   questionResults: QuestionResult[];
+  integrity?: IntegritySummary & { events: IntegrityEventItem[] }; // 관리자 조회 시에만
 }
 
 // 홈 화면용 — 시험 + 응시 여부 통합 타입 (GET /exams/my)
@@ -234,7 +249,7 @@ export interface ExamUserStatus {
     totalQuestions: number;
     attemptNo?: number;
     submittedAt: string;
-  } | null;
+  } & Partial<IntegritySummary> | null;
   // 재응시를 포함한 전체 회차 기록 (오름차순)
   attemptCount?: number;
   attempts?: Array<{
@@ -243,7 +258,7 @@ export interface ExamUserStatus {
     score: number | null;
     totalQuestions: number;
     submittedAt: string;
-  }>;
+  } & Partial<IntegritySummary>>;
 }
 
 // 문제별 정답률 (GET /submissions/admin/exams/:examId/question-stats) — 학생별 최근 회차 기준

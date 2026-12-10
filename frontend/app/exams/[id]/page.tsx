@@ -4,7 +4,7 @@
 // localStorage로 답안 자동 저장/복원
 'use client';
 
-import { useEffect, useRef, useState, useCallback } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { examsApi } from '@/lib/api/exams';
@@ -16,6 +16,8 @@ import { Timer } from '@/components/ui/Timer';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import { ApiError } from '@/lib/api/client';
+import { useAuthStore } from '@/lib/store/authStore';
+import { useExamIntegrity, isMultiScreen, isDesktopPointer } from '@/lib/hooks/useExamIntegrity';
 
 type ExamPhase = 'loading' | 'already-done' | 'intro' | 'in-progress' | 'error';
 
@@ -24,6 +26,7 @@ export default function ExamPage() {
   const router = useRouter();
 
   const DRAFT_KEY = `exam_draft_${id}`;
+  const START_KEY = `exam_started_${id}`; // 실제 시험 시작 시각 — 새로고침해도 남은 시간이 이어지게
 
   const [exam, setExam] = useState<ExamDetail | null>(null);
   const [phase, setPhase] = useState<ExamPhase>('loading');
@@ -32,20 +35,55 @@ export default function ExamPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showConfirmModal, setShowConfirmModal] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [startBlock, setStartBlock] = useState<string | null>(null); // 실제 시험 시작 불가 사유 (브라우저·모니터)
+  const [timerSeconds, setTimerSeconds] = useState<number | null>(null); // 실제 시험: 시작 시각 기준 남은 시간
 
   // 타이머는 in-progress 상태일 때만 동작
   const isTimerActive = phase === 'in-progress';
 
-  const handleTimerExpire = useCallback(() => {
+  // 매 렌더마다 새로 만들어 최신 답안으로 제출한다
+  // (이전에는 시험 시작 시점의 답안이 고정돼 시간 초과 자동 제출 때 시험 중 고른 답이 빠지는 문제가 있었음)
+  const handleTimerExpire = () => {
     if (phase === 'in-progress') handleSubmit();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [phase]);
+  };
 
   const { formattedTime, isWarning } = useTimer({
-    initialSeconds: exam?.duration ?? 0,
+    initialSeconds: timerSeconds ?? exam?.duration ?? 0,
     onExpire: handleTimerExpire,
     paused: !isTimerActive,
   });
+
+  // ── 실제 시험 컨닝 방지 (자기주도학습은 적용하지 않음) ──
+  const isRealExam = exam?.examType === 'REAL_EXAM';
+  const integrity = useExamIntegrity(id, isRealExam && phase === 'in-progress');
+  const viewer = useAuthStore((st) => st.user);
+
+  const startExam = async () => {
+    if (!exam) return;
+    setStartBlock(null);
+    if (exam.examType === 'REAL_EXAM') {
+      // PC: 모니터 연결 상태를 확인할 수 있는 브라우저(Chrome·Edge)에서 모니터 1대일 때만 시작
+      if (isDesktopPointer()) {
+        const multi = isMultiScreen();
+        if (multi === null) {
+          setStartBlock('실제 시험은 PC에서 Chrome 또는 Edge 브라우저로만 응시할 수 있습니다. (이 브라우저는 모니터 연결 상태를 확인할 수 없습니다)');
+          return;
+        }
+        if (multi) {
+          setStartBlock("모니터가 2대 이상 연결되어 있습니다. 모니터를 하나만 연결하거나 디스플레이 설정을 '복제'로 바꾼 뒤 다시 시작해 주세요.");
+          return;
+        }
+      }
+      await integrity.begin(); // 전체화면 전환(PC) + 재접속 기록
+      // 제한 시간은 처음 시작한 시각부터 계속 흐른다 — 새로고침해도 다시 차지 않음
+      const startedAt = Number(localStorage.getItem(START_KEY)) || Date.now();
+      localStorage.setItem(START_KEY, String(startedAt));
+      if (exam.duration > 0) {
+        setTimerSeconds(Math.max(1, exam.duration - Math.floor((Date.now() - startedAt) / 1000)));
+      }
+    }
+    setPhase('in-progress');
+  };
 
   // 재응시 시작 — 서버가 새 회차 문제를 랜덤 추첨해서 내려준다 (이전 회차 기록은 그대로 보관됨)
   const beginRetake = async () => {
@@ -145,8 +183,25 @@ export default function ExamPage() {
       .filter((q) => (answers[q.id]?.length ?? 0) > 0)
       .map((q) => ({ questionId: q.id, choiceIds: answers[q.id]! }));
     try {
-      const result = await submissionsApi.submit({ examId: exam.id, answers: answerList });
+      const result = await submissionsApi.submit({
+        examId: exam.id,
+        answers: answerList,
+        ...(exam.examType === 'REAL_EXAM'
+          ? {
+              integrity: {
+                leaveCount: integrity.state.leaveCount,
+                leaveSeconds: integrity.state.leaveSeconds,
+                blockedCount: integrity.state.blockedCount,
+                events: integrity.state.events,
+              },
+            }
+          : {}),
+      });
       localStorage.removeItem(DRAFT_KEY);
+      if (exam.examType === 'REAL_EXAM') {
+        integrity.finish(); // 감시 중지·전체화면 해제·기록 삭제
+        localStorage.removeItem(START_KEY);
+      }
       router.push(`/submissions/${result.submissionId}`);
     } catch (err) {
       setErrorMsg(err instanceof ApiError ? err.message : '제출 중 오류가 발생했습니다.');
@@ -273,6 +328,24 @@ export default function ExamPage() {
             </div>
           )}
 
+          {/* 실제 시험 응시 규칙 */}
+          {exam.examType === 'REAL_EXAM' && (
+            <div className="mb-4 space-y-1 rounded-md border border-[var(--border)] bg-[var(--bg-surface)] px-3.5 py-3 text-xs leading-relaxed text-[var(--text-secondary)]">
+              <p className="mb-1 font-semibold text-[var(--text-primary)]">실제 시험 응시 규칙</p>
+              <p>• PC는 Chrome 또는 Edge 브라우저와 모니터 1대로만 응시할 수 있으며, 시험은 전체화면으로 진행됩니다</p>
+              <p>• 다른 창·탭·앱으로 이동하거나 새로고침하면 문제가 가려지고 이탈 횟수와 시간이 기록됩니다</p>
+              <p>• 복사·드래그·마우스 오른쪽 버튼·개발자 도구(F12)·화면 캡처 키는 사용할 수 없으며 시도가 기록됩니다</p>
+              <p>• 제한 시간은 처음 시작한 시각부터 계속 흐릅니다 (나갔다 들어와도 멈추지 않습니다)</p>
+              <p>• 모든 기록은 운영진이 확인합니다</p>
+            </div>
+          )}
+
+          {startBlock && (
+            <div className="mb-4 rounded-md border border-[var(--danger-border)] bg-[var(--danger-bg)] px-3 py-2.5 text-xs leading-relaxed text-[var(--danger-text)]">
+              {startBlock}
+            </div>
+          )}
+
           {/* 주의사항 */}
           <div className="mb-5 text-xs text-[var(--text-faint)] space-y-1">
             <p>• 시험 중 페이지를 나가면 답안이 임시 저장됩니다</p>
@@ -283,7 +356,7 @@ export default function ExamPage() {
           <Button
             className="w-full"
             size="lg"
-            onClick={() => setPhase('in-progress')}
+            onClick={startExam}
           >
             시험 시작
           </Button>
@@ -296,8 +369,71 @@ export default function ExamPage() {
   }
 
   // ── In Progress ──
+  const coverInfo = {
+    away: { title: '시험 화면을 벗어났습니다', body: '시험 화면으로 돌아오면 이탈 시간이 기록됩니다.', button: '' },
+    returned: {
+      title: '화면 이탈이 기록되었습니다',
+      body: '시험 중에는 다른 창·탭·앱으로 이동하지 마세요. 이탈 횟수와 시간은 운영진이 확인합니다.',
+      button: '시험으로 돌아가기',
+    },
+    fullscreen: {
+      title: '전체화면이 해제되었습니다',
+      body: '시험은 전체화면에서만 진행할 수 있습니다. 해제 기록은 운영진이 확인합니다.',
+      button: '전체화면으로 돌아가기',
+    },
+    'multi-monitor': {
+      title: '모니터가 2대 이상 연결되었습니다',
+      body: "모니터를 하나만 남기거나 디스플레이 설정을 '복제'로 바꾼 뒤 아래 버튼을 눌러 주세요. 감지 기록은 운영진이 확인합니다.",
+      button: '다시 확인',
+    },
+  } as const;
+
   return (
-    <div className="min-h-screen bg-[var(--bg)] pb-28 sm:pb-24">
+    <div
+      className={`min-h-screen bg-[var(--bg)] pb-28 sm:pb-24 ${isRealExam ? 'select-none print:hidden' : ''}`}
+      style={isRealExam ? { WebkitTouchCallout: 'none' } : undefined}
+    >
+      {/* 실제 시험: 응시자 이름 워터마크 — 화면이 찍혀 유출되면 누구 화면인지 알 수 있게 */}
+      {isRealExam && viewer && (
+        <div aria-hidden className="pointer-events-none fixed inset-0 z-30 overflow-hidden">
+          <div className="absolute -inset-1/2 flex rotate-[-24deg] flex-wrap content-start gap-x-16 gap-y-24 opacity-[0.07]">
+            {Array.from({ length: 120 }).map((_, i) => (
+              <span key={i} className="whitespace-nowrap text-sm font-semibold text-[var(--text-primary)]">
+                {viewer.name} · {viewer.email}
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* 실제 시험: 이탈·전체화면 해제·다중 모니터 시 문제 가림 */}
+      {isRealExam && integrity.cover && (
+        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-[var(--bg)] p-4">
+          <div className="w-full max-w-sm rounded-xl border border-[var(--warning-border)] bg-[var(--bg-surface)] p-6 text-center">
+            <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-[var(--warning-bg)] text-xl text-[var(--warning-text)]">
+              ⚠
+            </div>
+            <p className="text-base font-semibold text-[var(--text-primary)]">{coverInfo[integrity.cover].title}</p>
+            <p className="mt-1.5 text-sm leading-relaxed text-[var(--text-muted)]">{coverInfo[integrity.cover].body}</p>
+            <p className="mt-3 text-xs text-[var(--text-faint)]">
+              화면 이탈 {integrity.state.leaveCount}회 · 누적 {integrity.state.leaveSeconds}초 · 차단된 시도 {integrity.state.blockedCount}회
+            </p>
+            {integrity.cover !== 'away' && (
+              <Button className="mt-5 w-full" onClick={integrity.dismissCover}>
+                {coverInfo[integrity.cover].button}
+              </Button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* 실제 시험: 차단 안내 (잠깐 표시) */}
+      {isRealExam && integrity.notice && (
+        <div className="fixed left-1/2 top-16 z-[80] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 rounded-md border border-[var(--danger-border)] bg-[var(--danger-bg)] px-3 py-2.5 text-center text-xs font-medium text-[var(--danger-text)] shadow-lg">
+          {integrity.notice}
+        </div>
+      )}
+
       {/* 상단 고정 헤더 */}
       <div className="sticky top-0 z-40 border-b border-[var(--border)] bg-[var(--sidebar-bg)]/90 backdrop-blur-sm">
         <div className="mx-auto flex max-w-3xl items-center gap-3 px-4 py-2.5 sm:px-5 sm:py-3">
@@ -354,8 +490,9 @@ export default function ExamPage() {
               </div>
 
               <div className="flex flex-col gap-2 mt-3">
-                {question.choices.map((choice) => {
+                {question.choices.map((choice, ci) => {
                   const isSelected = selectedIds.includes(choice.id);
+                  const label = ci + 1; // 실제 시험은 학생마다 보기 순서가 섞이므로 화면 순서대로 번호를 붙인다
 
                   if (isMulti) {
                     return (
@@ -376,7 +513,7 @@ export default function ExamPage() {
                           className="h-4 w-4 shrink-0 rounded accent-[#5e6ad2]"
                         />
                         <span className={`shrink-0 text-xs font-mono ${isSelected ? 'text-[#5e6ad2]' : 'text-[var(--text-faint)]'}`}>
-                          {choice.order}.
+                          {label}.
                         </span>
                         <span className="leading-snug">{choice.content}</span>
                       </label>
@@ -399,7 +536,7 @@ export default function ExamPage() {
                         flex h-5 w-5 shrink-0 items-center justify-center rounded-full border text-xs font-mono
                         ${isSelected ? 'border-[#5e6ad2] bg-[#5e6ad2] text-white' : 'border-[var(--border-hover)] text-[var(--text-faint)]'}
                       `}>
-                        {choice.order}
+                        {label}
                       </span>
                       <span className="leading-snug">{choice.content}</span>
                     </button>

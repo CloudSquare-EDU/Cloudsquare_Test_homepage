@@ -17,6 +17,24 @@ const submitSchema = z.object({
       choiceIds: z.array(z.string().min(1)).min(1),
     }),
   ),
+  // 실제 시험 부정행위 감지 기록 (응시 화면이 수집해 보냄)
+  integrity: z
+    .object({
+      leaveCount: z.number().int().min(0).max(100000),
+      leaveSeconds: z.number().int().min(0).max(10_000_000),
+      blockedCount: z.number().int().min(0).max(100000),
+      events: z
+        .array(
+          z.object({
+            type: z.enum(['leave', 're-enter', 'fullscreen-exit', 'multi-monitor', 'copy', 'key', 'contextmenu', 'printscreen']),
+            at: z.string().max(40),
+            sec: z.number().int().min(0).max(10_000_000).optional(),
+            detail: z.string().max(40).optional(),
+          }),
+        )
+        .max(300),
+    })
+    .optional(),
 });
 
 // GET /submissions/check/exam/:examId — 특정 시험의 내 응시 여부 확인 (단건 조회)

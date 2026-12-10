@@ -5,10 +5,22 @@ import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import { submissionsApi } from '@/lib/api/submissions';
-import { ExamQuestionStats, SubmissionDetail } from '@/lib/types';
+import { ExamQuestionStats, SubmissionDetail, IntegrityEventItem } from '@/lib/types';
 import { Button } from '@/components/ui/Button';
 import { useAuthStore } from '@/lib/store/authStore';
 import { downloadResultPdf } from '@/lib/resultPdf';
+
+// 부정행위 감지 기록 종류 → 표시 이름
+const INTEGRITY_LABEL: Record<IntegrityEventItem['type'], string> = {
+  leave: '화면 이탈',
+  're-enter': '재접속 (새로고침·창 닫았다 열기)',
+  'fullscreen-exit': '전체화면 해제',
+  'multi-monitor': '모니터 2대 이상 감지',
+  copy: '복사 시도',
+  key: '차단된 단축키',
+  contextmenu: '마우스 오른쪽 버튼',
+  printscreen: '화면 캡처 키',
+};
 
 export default function SubmissionDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -226,6 +238,49 @@ export default function SubmissionDetailPage() {
           <div className="text-xs text-[var(--text-muted)]">총 {totalQuestions}문제</div>
         </div>
       </div>
+
+      {/* 실제 시험 부정행위 감지 기록 — 관리자에게만 */}
+      {submission.integrity && exam.examType === 'REAL_EXAM' && (
+        <div
+          className={`mb-6 rounded-xl border px-5 py-4 ${
+            submission.integrity.leaveCount + submission.integrity.blockedCount > 0
+              ? 'border-[var(--danger-border)] bg-[var(--danger-bg)]'
+              : 'border-[var(--border)] bg-[var(--bg-surface)]'
+          }`}
+        >
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            <p className="text-sm font-semibold text-[var(--text-primary)]">부정행위 감지 기록</p>
+            <span className="text-xs text-[var(--text-secondary)]">
+              화면 이탈 <b>{submission.integrity.leaveCount}</b>회 (누적 {submission.integrity.leaveSeconds}초) · 차단된 시도{' '}
+              <b>{submission.integrity.blockedCount}</b>회
+            </span>
+          </div>
+          {submission.integrity.events.length === 0 ? (
+            <p className="mt-1.5 text-xs text-[var(--text-muted)]">감지된 기록이 없습니다.</p>
+          ) : (
+            <details className="mt-2">
+              <summary className="cursor-pointer text-xs text-[var(--text-muted)] hover:text-[var(--text-primary)]">
+                상세 기록 {submission.integrity.events.length}건 보기
+              </summary>
+              <div className="mt-2 max-h-64 overflow-y-auto rounded-md border border-[var(--border)] bg-[var(--bg-surface)]">
+                {submission.integrity.events.map((ev, i) => (
+                  <div
+                    key={i}
+                    className="flex flex-wrap items-center gap-x-3 gap-y-0.5 border-b border-[var(--border-subtle)] px-3 py-1.5 text-xs last:border-0"
+                  >
+                    <span className="w-16 shrink-0 tabular-nums text-[var(--text-faint)]">
+                      {new Date(ev.at).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false })}
+                    </span>
+                    <span className="font-medium text-[var(--text-primary)]">{INTEGRITY_LABEL[ev.type] ?? ev.type}</span>
+                    {ev.sec !== undefined && <span className="text-[var(--text-muted)]">{ev.sec}초</span>}
+                    {ev.detail && <span className="text-[var(--text-muted)]">{ev.detail}</span>}
+                  </div>
+                ))}
+              </div>
+            </details>
+          )}
+        </div>
+      )}
 
       {/* 정답 검수 관련 안내 */}
       <div className="mb-6 rounded-md border border-[var(--warning-border)] bg-[var(--warning-bg)] px-4 py-3 text-xs leading-relaxed text-[var(--warning-text)] print:hidden">

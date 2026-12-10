@@ -11,7 +11,7 @@ import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import { Pagination } from '@/components/ui/Pagination';
 import { ApiError } from '@/lib/api/client';
-import { formatDuration, scoreColor } from '@/lib/utils';
+import { formatDuration, scoreColor, formatIntegrity } from '@/lib/utils';
 import { downloadResultPdfById, downloadExamResultsZip } from '@/lib/resultPdf';
 
 const PAGE_LIMIT = 20;
@@ -225,11 +225,16 @@ export default function AdminResultsPage() {
         ? new Date(u.submission.submittedAt).toLocaleString('ko-KR')
         : '',
       응시횟수: u.attemptCount ?? (u.submitted ? 1 : 0),
+      // 실제 시험 부정행위 감지 기록 (대표 기록 기준)
+      '화면이탈(회)': u.submission?.leaveCount ?? '',
+      '이탈시간(초)': u.submission?.leaveSeconds ?? '',
+      '차단된시도(회)': u.submission?.blockedCount ?? '',
     }));
 
     const ws = XLSX.utils.json_to_sheet(rows);
     ws['!cols'] = [
       { wch: 12 }, { wch: 24 }, { wch: 8 }, { wch: 6 }, { wch: 8 }, { wch: 8 }, { wch: 18 }, { wch: 8 },
+      { wch: 11 }, { wch: 11 }, { wch: 13 },
     ];
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, '응시결과'); // 점수는 가장 최근 회차 기준
@@ -243,11 +248,14 @@ export default function AdminResultsPage() {
         점수: a.score ?? '',
         총문항: a.totalQuestions,
         응시일시: new Date(a.submittedAt).toLocaleString('ko-KR'),
+        '화면이탈(회)': a.leaveCount ?? '',
+        '이탈시간(초)': a.leaveSeconds ?? '',
+        '차단된시도(회)': a.blockedCount ?? '',
       })),
     );
     if (status.users.some((u) => (u.attemptCount ?? 0) > 1)) {
       const ws2 = XLSX.utils.json_to_sheet(attemptRows);
-      ws2['!cols'] = [{ wch: 12 }, { wch: 24 }, { wch: 6 }, { wch: 6 }, { wch: 8 }, { wch: 18 }];
+      ws2['!cols'] = [{ wch: 12 }, { wch: 24 }, { wch: 6 }, { wch: 6 }, { wch: 8 }, { wch: 18 }, { wch: 11 }, { wch: 11 }, { wch: 13 }];
       XLSX.utils.book_append_sheet(wb, ws2, '회차별기록');
     }
     XLSX.writeFile(wb, `${examTitle}_응시결과.xlsx`);
@@ -480,6 +488,14 @@ export default function AdminResultsPage() {
                                   <div className="min-w-0">
                                     <p className="text-sm font-medium text-[var(--text-primary)] truncate">{userStatus.userName}</p>
                                     <p className="text-xs text-[var(--text-faint)] truncate">{userStatus.userEmail}</p>
+                                    {formatIntegrity(userStatus.submission) && (
+                                      <p
+                                        className="mt-0.5 truncate text-[11px] font-medium text-[var(--danger-text)]"
+                                        title="실제 시험 응시 중 감지된 기록 — 결과 보기에서 상세 확인"
+                                      >
+                                        ⚠ {formatIntegrity(userStatus.submission)}
+                                      </p>
+                                    )}
                                   </div>
                                 </div>
 
@@ -590,6 +606,9 @@ export default function AdminResultsPage() {
                                         <span className="text-[var(--text-faint)]">
                                           {new Date(a.submittedAt).toLocaleString('ko-KR', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })}
                                         </span>
+                                        {formatIntegrity(a) && (
+                                          <span className="font-medium text-[var(--danger-text)]">⚠ {formatIntegrity(a)}</span>
+                                        )}
                                       </div>
                                       <div className="flex shrink-0 items-center gap-1">
                                         <Link href={`/submissions/${a.id}`}>

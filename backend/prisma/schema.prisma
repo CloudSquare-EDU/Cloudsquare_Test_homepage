@@ -221,6 +221,11 @@ model Submission {
   score          Int?
   totalQuestions Int
   attemptNo      Int      @default(1) // 응시 회차 (재응시 허용 과정에서 1, 2, 3 …)
+  // 실제 시험 부정행위 감지 기록 — 응시 화면에서 수집해 제출 시 저장 (자기주도학습은 0)
+  leaveCount     Int      @default(0) // 화면 이탈(다른 창·앱·탭 이동, 재접속) 횟수
+  leaveSeconds   Int      @default(0) // 이탈 시간 합계(초)
+  blockedCount   Int      @default(0) // 차단된 시도(복사·우클릭·F12 등 단축키·전체화면 해제·다중 모니터) 횟수
+  integrityLog   Json?    // 상세 기록 [{ type, at, sec? }]
   submittedAt    DateTime @default(now())
   createdAt      DateTime @default(now())
 

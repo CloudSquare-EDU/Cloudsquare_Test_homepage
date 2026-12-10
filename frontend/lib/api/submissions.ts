@@ -9,11 +9,18 @@ import {
   ExamSubmissionStatus,
   AssignedQuestion,
   ExamQuestionStats,
+  IntegritySummary,
+  IntegrityEventItem,
 } from '../types';
 
 export const submissionsApi = {
   // 시험 제출 — choiceIds 배열로 복수 정답 지원
-  submit: (data: { examId: string; answers: Array<{ questionId: string; choiceIds: string[] }> }) =>
+  // integrity: 실제 시험 부정행위 감지 기록 (응시 화면이 수집)
+  submit: (data: {
+    examId: string;
+    answers: Array<{ questionId: string; choiceIds: string[] }>;
+    integrity?: IntegritySummary & { events: IntegrityEventItem[] };
+  }) =>
     apiClient.post<SubmissionResult>('/submissions', data),
 
   // 내 응시 목록
