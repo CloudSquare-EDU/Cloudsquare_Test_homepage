@@ -21,6 +21,16 @@ import { useExamIntegrity, isMultiScreen, isDesktopPointer } from '@/lib/hooks/u
 
 type ExamPhase = 'loading' | 'already-done' | 'intro' | 'in-progress' | 'error';
 
+// 워터마크 한 칸(440×260)에 비스듬한 글자 한 줄 — 회색·옅은 투명도라 라이트/다크 모드 모두 은은하게 보인다
+const watermarkUrl = (text: string) => {
+  const safe = text.replace(/[<>&"']/g, '');
+  const svg =
+    `<svg xmlns='http://www.w3.org/2000/svg' width='440' height='260'>` +
+    `<text x='220' y='130' text-anchor='middle' transform='rotate(-20 220 130)' ` +
+    `font-family='sans-serif' font-size='13' font-weight='600' fill='#808080' fill-opacity='0.13'>${safe}</text></svg>`;
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+};
+
 export default function ExamPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
@@ -381,17 +391,14 @@ export default function ExamPage() {
       className={`min-h-screen bg-[var(--bg)] pb-28 sm:pb-24 ${isRealExam ? 'select-none print:hidden' : ''}`}
       style={isRealExam ? { WebkitTouchCallout: 'none' } : undefined}
     >
-      {/* 실제 시험: 응시자 이름 워터마크 — 화면이 찍혀 유출되면 누구 화면인지 알 수 있게 */}
+      {/* 실제 시험: 응시자 이름 워터마크 — 화면이 찍혀 유출되면 누구 화면인지 알 수 있게.
+          글자를 가리지 않도록 듬성듬성·아주 옅게, 상단 헤더와 하단 제출 바 영역은 피한다 */}
       {isRealExam && viewer && (
-        <div aria-hidden className="pointer-events-none fixed inset-0 z-30 overflow-hidden">
-          <div className="absolute -inset-1/2 flex rotate-[-24deg] flex-wrap content-start gap-x-16 gap-y-24 opacity-[0.07]">
-            {Array.from({ length: 120 }).map((_, i) => (
-              <span key={i} className="whitespace-nowrap text-sm font-semibold text-[var(--text-primary)]">
-                {viewer.name} · {viewer.email}
-              </span>
-            ))}
-          </div>
-        </div>
+        <div
+          aria-hidden
+          className="pointer-events-none fixed inset-x-0 top-16 bottom-32 z-30 sm:bottom-24"
+          style={{ backgroundImage: watermarkUrl(`${viewer.name} · ${viewer.email}`), backgroundSize: '440px 260px' }}
+        />
       )}
 
       {/* 실제 시험: 이탈·전체화면 해제·다중 모니터 시 문제 가림 */}
@@ -420,7 +427,7 @@ export default function ExamPage() {
       )}
 
       {/* 상단 고정 헤더 */}
-      <div className="sticky top-0 z-40 border-b border-[var(--border)] bg-[var(--sidebar-bg)]/90 backdrop-blur-sm">
+      <div className="sticky top-0 z-40 border-b border-[var(--border)] bg-[var(--sidebar-bg)]">
         <div className="mx-auto flex max-w-3xl items-center gap-3 px-4 py-2.5 sm:px-5 sm:py-3">
           {/* 제목 + 응답 수 */}
           <div className="flex-1 min-w-0">
@@ -534,7 +541,7 @@ export default function ExamPage() {
       </div>
 
       {/* 하단 고정 제출 바 */}
-      <div className="fixed bottom-0 left-0 right-0 border-t border-[var(--border)] bg-[var(--sidebar-bg)]/90 backdrop-blur-sm px-4 py-3 sm:px-5 sm:py-4">
+      <div className="fixed bottom-0 left-0 right-0 border-t border-[var(--border)] bg-[var(--sidebar-bg)] px-4 py-3 sm:px-5 sm:py-4">
         <div className="mx-auto flex max-w-3xl flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           {errorMsg ? (
             <p className="text-xs text-[var(--danger-text)]">{errorMsg}</p>
