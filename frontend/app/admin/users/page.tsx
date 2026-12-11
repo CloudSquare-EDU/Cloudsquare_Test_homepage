@@ -680,7 +680,7 @@ export default function AdminUsersPage() {
       )}
 
       {/* ── 검색 ── */}
-      <form onSubmit={handleSearch} className="mb-4 flex gap-2">
+      <form onSubmit={handleSearch} className="mb-4 flex flex-wrap gap-2">
         <Input
           placeholder="이름 또는 이메일 검색..."
           value={searchInput}
@@ -695,7 +695,7 @@ export default function AdminUsersPage() {
           value={courseFilter}
           onChange={(e) => handleCourseFilterChange(e.target.value)}
           aria-label="과정별 보기"
-          className="h-8 max-w-[220px] rounded-md border border-[var(--border)] bg-[var(--bg-surface)] px-2 text-sm text-[var(--text-primary)] focus:outline-none focus:border-[#5e6ad2]"
+          className="h-8 w-full sm:w-auto sm:max-w-[220px] rounded-md border border-[var(--border)] bg-[var(--bg-surface)] px-2 text-sm text-[var(--text-primary)] focus:outline-none focus:border-[#5e6ad2]"
         >
           <option value="">전체 과정</option>
           <option value="none">과정 미배정</option>

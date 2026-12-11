@@ -263,8 +263,8 @@ export default function AdminDashboard() {
   return (
     <div>
       {/* 헤더 */}
-      <div className="mb-6 flex items-center justify-between">
-        <div>
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0">
           <h1 className="text-xl font-semibold text-[var(--text-primary)]">대시보드</h1>
           <p className="mt-0.5 text-sm text-[var(--text-muted)]">안녕하세요, {user.name}님</p>
         </div>
@@ -272,7 +272,7 @@ export default function AdminDashboard() {
           <select
             value={selectedCourseId}
             onChange={(e) => setSelectedCourseId(e.target.value)}
-            className="h-8 rounded-md border border-[var(--border)] bg-[var(--bg-surface)] px-2.5 text-sm text-[var(--text-primary)] focus:outline-none focus:border-[#5e6ad2] transition-colors"
+            className="h-8 w-full sm:w-auto sm:max-w-xs rounded-md border border-[var(--border)] bg-[var(--bg-surface)] px-2.5 text-sm text-[var(--text-primary)] focus:outline-none focus:border-[#5e6ad2] transition-colors"
           >
             <option value="">전체 과정</option>
             {courses.map((c) => (
@@ -300,7 +300,8 @@ export default function AdminDashboard() {
         ))}
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-5">
+      {/* grid-cols-1(=minmax(0,1fr)): 휴대폰 한 줄 배치에서 말줄임(…) 글자가 칸을 화면 밖까지 늘리던 것 */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-5">
         {/* 네비게이션 카드 */}
         <div className="flex flex-col gap-3 sm:col-span-2">
           {NAV_CARDS.map((card) => (
@@ -313,7 +314,7 @@ export default function AdminDashboard() {
                   <h2 className="font-medium text-[var(--text-primary)]">{card.title}</h2>
                   <p className="text-xs text-[var(--text-muted)] truncate">{card.description}</p>
                 </div>
-                <kbd className="shrink-0 rounded border border-[var(--border)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--text-faint)]">
+                <kbd className="hidden sm:inline-block shrink-0 rounded border border-[var(--border)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--text-faint)]">
                   {card.shortcut}
                 </kbd>
               </div>

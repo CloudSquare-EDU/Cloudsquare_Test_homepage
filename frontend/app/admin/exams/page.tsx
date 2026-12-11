@@ -426,7 +426,7 @@ export default function AdminExamsPage() {
                 <div className="min-w-0 flex-1">
                   {/* 제목 + 배지 */}
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <p className="font-medium text-[var(--text-primary)] break-all">{exam.title}</p>
+                    <p className="font-medium text-[var(--text-primary)] break-words">{exam.title}</p>
                     <span className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium ${
                       exam.examType === 'REAL_EXAM'
                         ? 'bg-[var(--warning-bg)] text-[var(--warning-text)] border border-[var(--warning-border)]'

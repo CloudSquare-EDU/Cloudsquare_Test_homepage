@@ -43,7 +43,7 @@ export const Button = ({
       {...props}
       disabled={disabled || isLoading}
       className={`
-        inline-flex items-center justify-center font-medium rounded-md transition-colors
+        inline-flex items-center justify-center font-medium rounded-md transition-colors whitespace-nowrap
         focus:outline-none focus-visible:ring-2 focus-visible:ring-[#5e6ad2] focus-visible:ring-offset-1 focus-visible:ring-offset-[var(--bg)]
         disabled:cursor-not-allowed select-none
         ${variantClasses[variant]}

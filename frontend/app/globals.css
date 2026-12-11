@@ -2,6 +2,11 @@
 @tailwind components;
 @tailwind utilities;
 
+/* 아이폰은 16px보다 작은 입력칸을 누르면 화면을 확대해 버림(로그인·검색할 때마다) → 휴대폰에서만 입력 글자 16px */
+@media (max-width: 640px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea { font-size: 16px !important; }
+}
+
 @layer base {
   /* ── Light theme (default) ── */
   :root {
@@ -95,7 +100,17 @@
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Inter", Roboto, sans-serif;
     font-size: 14px;
     line-height: 1.5;
+    /* 한글은 단어(어절) 단위로만 줄바꿈 — 휴대폰에서 '종합'이 '종/합'처럼 끊기던 것(2026-12).
+       칸보다 긴 글자(메일 주소·영문 ID)는 넘칠 때만 끊음 */
+    word-break: keep-all;
+    overflow-wrap: break-word;
   }
+
+  /* 휴대폰 보강(2026-12): 줄바꿈되는 줄의 칸은 화면보다 넓어지지 않게(긴 과정명 배지·메일이 오른쪽으로 삐져나가던 것) */
+  .flex-wrap > * { max-width: 100%; }
+  /* 선택 상자는 가장 긴 보기(과정명) 폭만큼 늘어나 옆 칸을 세로로 눌러 버림 → 줄어들 수 있게 */
+  select { min-width: 0; max-width: 100%; text-overflow: ellipsis; }
+  input { min-width: 0; }
 
   * {
     box-sizing: border-box;

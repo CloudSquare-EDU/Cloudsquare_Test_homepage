@@ -476,7 +476,7 @@ export default function ExamPage() {
                     복수 정답 {question.answerCount}개
                   </span>
                 )}
-                <p className="text-sm font-medium text-[var(--text-primary)] leading-relaxed">
+                <p className="min-w-0 text-sm font-medium text-[var(--text-primary)] leading-relaxed [overflow-wrap:anywhere]">
                   {question.content}
                 </p>
               </div>
@@ -507,7 +507,7 @@ export default function ExamPage() {
                         <span className={`shrink-0 text-xs font-mono ${isSelected ? 'text-[#5e6ad2]' : 'text-[var(--text-faint)]'}`}>
                           {label}.
                         </span>
-                        <span className="leading-snug">{choice.content}</span>
+                        <span className="min-w-0 leading-snug [overflow-wrap:anywhere]">{choice.content}</span>
                       </label>
                     );
                   }
@@ -530,7 +530,7 @@ export default function ExamPage() {
                       `}>
                         {label}
                       </span>
-                      <span className="leading-snug">{choice.content}</span>
+                      <span className="min-w-0 leading-snug [overflow-wrap:anywhere]">{choice.content}</span>
                     </button>
                   );
                 })}

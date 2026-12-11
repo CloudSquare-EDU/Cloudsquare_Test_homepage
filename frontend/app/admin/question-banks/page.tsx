@@ -368,10 +368,11 @@ export default function QuestionBanksPage() {
             return (
               <div key={bank.id} className="overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] transition-colors hover:border-[var(--border-hover)]">
                 {/* 헤더 행 */}
-                <div className="flex items-center gap-4 px-5 py-4">
+                {/* 휴대폰: 이름 칸이 너무 좁아지면 수정·삭제 버튼이 아래 줄로(예전엔 버튼이 화면 밖으로 밀려 안 보였음) */}
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-3 px-5 py-4">
                   <button
                     onClick={() => toggleExpand(bank.id)}
-                    className="flex flex-1 items-center gap-3 text-left"
+                    className="flex min-w-[12rem] flex-1 items-center gap-3 text-left"
                   >
                     <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--bg-raised)] text-[#5e6ad2]">
                       <svg className="h-4 w-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
@@ -383,7 +384,7 @@ export default function QuestionBanksPage() {
                     </div>
                     <div className="min-w-0">
                       <p className="font-medium text-[var(--text-primary)] truncate">{bank.name}</p>
-                      <div className="mt-0.5 flex items-center gap-3 text-xs text-[var(--text-muted)]">
+                      <div className="mt-0.5 flex flex-wrap items-center gap-x-3 text-xs text-[var(--text-muted)]">
                         <span>문제 {bank._count.questions}개</span>
                         <span>·</span>
                         <span>시험 {bank._count.exams}개</span>
@@ -399,7 +400,7 @@ export default function QuestionBanksPage() {
                   </button>
 
                   {/* 액션 버튼 */}
-                  <div className="flex shrink-0 gap-2" onClick={(e) => e.stopPropagation()}>
+                  <div className="ml-auto flex shrink-0 gap-2" onClick={(e) => e.stopPropagation()}>
                     <Button variant="secondary" size="sm" onClick={() => openEdit(bank)}>수정</Button>
                     <Button variant="danger" size="sm" onClick={() => setDeleteTarget(bank)}>삭제</Button>
                   </div>

@@ -104,7 +104,7 @@ export default function HomePage() {
               <div
                 key={exam.id}
                 className={`
-                  flex items-center gap-4 rounded-lg border px-5 py-4 transition-colors
+                  flex flex-wrap items-center gap-x-4 gap-y-3 rounded-lg border px-5 py-4 transition-colors
                   ${done || isUnavailable
                     ? 'border-[var(--border-subtle)] bg-[var(--bg-surface)]'
                     : 'border-[var(--border)] bg-[var(--bg-surface)] hover:border-[var(--border-hover)] hover:bg-[var(--bg-raised)]'
@@ -122,8 +122,8 @@ export default function HomePage() {
                   {done ? '✓' : isExpired ? '✕' : isNotStarted ? '🔒' : '📝'}
                 </div>
 
-                {/* 시험 정보 */}
-                <div className="flex-1 min-w-0">
+                {/* 시험 정보 — 휴대폰에서 칸이 좁으면 오른쪽 점수·버튼이 아래 줄로 내려감(제목이 세로로 깨지던 것) */}
+                <div className="flex-1 min-w-[9rem]">
                   <p className={`font-medium break-words ${done || isUnavailable ? 'text-[var(--text-secondary)]' : 'text-[var(--text-primary)]'}`}>
                     {exam.title}
                   </p>
@@ -152,7 +152,7 @@ export default function HomePage() {
                 </div>
 
                 {/* 점수 배지 or 응시하기 */}
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="ml-auto flex items-center gap-2 shrink-0">
                   {done ? (
                     exam.examType === 'REAL_EXAM' ? (
                       <>
